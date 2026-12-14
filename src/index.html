@@ -1,0 +1,858 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>GitHub Repo Roaster Pro 🔥</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+    <style>
+        @keyframes shake {
+
+            0%,
+            100% {
+                transform: translateX(0);
+            }
+
+            20%,
+            60% {
+                transform: translateX(-8px);
+            }
+
+            40%,
+            80% {
+                transform: translateX(8px);
+            }
+        }
+
+        .shake {
+            animation: shake 0.45s ease-in-out;
+        }
+
+        .glass {
+            background: rgba(24, 24, 27, 0.75);
+            backdrop-filter: blur(12px);
+        }
+
+        #toastRegion {
+            position: fixed;
+            inset: auto 1rem 1rem auto;
+            margin: 0;
+            padding: 0;
+            border: 0;
+            background: transparent;
+            overflow: visible;
+            width: min(22rem, calc(100vw - 2rem));
+            z-index: 50;
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+            gap: 0.5rem;
+            pointer-events: none;
+        }
+
+        #toastRegion[popover]:not(:popover-open) {
+            display: none;
+        }
+
+        .toast-item {
+            pointer-events: auto;
+            transition: opacity 0.2s ease, transform 0.2s ease;
+        }
+
+        .toast-item[data-state="entering"],
+        .toast-item[data-state="leaving"] {
+            opacity: 0;
+            transform: translateY(0.5rem);
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .toast-item {
+                transition: opacity 0.1s linear;
+            }
+
+            .toast-item[data-state="entering"],
+            .toast-item[data-state="leaving"] {
+                transform: none;
+            }
+        }
+    </style>
+</head>
+
+<body class="bg-zinc-950 text-zinc-100 min-h-screen font-sans selection:bg-orange-500/30">
+    <!-- Ambient Glow -->
+    <div class="fixed inset-0 -z-10 overflow-hidden pointer-events-none">
+        <div
+            class="absolute -top-40 left-1/2 -translate-x-1/2 w-[700px] h-[350px] bg-orange-600/20 blur-[120px] rounded-full">
+        </div>
+    </div>
+
+    <div class="max-w-5xl mx-auto px-4 py-8">
+        <!-- Header -->
+        <header class="text-center space-y-2">
+            <div class="flex flex-wrap items-center justify-center gap-2">
+                <div
+                    class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-orange-500/10 border border-orange-500/30 text-orange-400 text-xs font-semibold">
+                    ⚡ Powered by FastAPI + Gemini 2.5 Flash
+                </div>
+                <button type="button" id="apiStatusBadge" onclick="checkApiHealth()"
+                    title="Click to re-check API status"
+                    class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-zinc-900 border border-zinc-800 text-zinc-400 text-xs font-semibold transition hover:border-zinc-700">
+                    <span id="apiStatusDot" class="w-2 h-2 rounded-full bg-zinc-500 animate-pulse"></span>
+                    <span id="apiStatusText">Checking API...</span>
+                </button>
+            </div>
+            <h1
+                class="text-4xl sm:text-5xl font-black tracking-tight bg-gradient-to-r from-orange-400 via-red-500 to-pink-500 bg-clip-text text-transparent">
+                GitHub Repo Roaster Pro
+            </h1>
+            <p class="text-zinc-400 text-sm sm:text-base">Deep-scan any public repo, battle 1v1, generate a pro README,
+                or argue with the AI.</p>
+        </header>
+
+        <!-- Main Navigation Tabs -->
+        <div class="flex justify-center gap-2 mt-6">
+            <button onclick="switchMainTab('roast')" id="nav-roast"
+                class="nav-btn px-5 py-2.5 rounded-xl font-bold text-sm bg-orange-500 text-black transition">🔥 Single
+                Roast</button>
+            <button onclick="switchMainTab('battle')" id="nav-battle"
+                class="nav-btn px-5 py-2.5 rounded-xl font-bold text-sm bg-zinc-900 border border-zinc-800 text-zinc-300 hover:border-zinc-600 transition">⚔️
+                1v1 Battle</button>
+            <button onclick="switchMainTab('history')" id="nav-history"
+                class="nav-btn px-5 py-2.5 rounded-xl font-bold text-sm bg-zinc-900 border border-zinc-800 text-zinc-300 hover:border-zinc-600 transition">📜
+                History (<span id="histCount">0</span>)</button>
+        </div>
+
+        <!-- Persona Selector -->
+        <div id="personaBar" class="mt-6 grid grid-cols-2 sm:grid-cols-5 gap-2">
+            <button onclick="setPersona('brutal')" data-p="brutal"
+                class="persona-btn p-2.5 rounded-xl border border-orange-500 bg-orange-500/15 text-xs font-bold text-orange-300 transition">🔥
+                Brutal Dev</button>
+            <button onclick="setPersona('constructive')" data-p="constructive"
+                class="persona-btn p-2.5 rounded-xl border border-zinc-800 bg-zinc-900/80 text-xs font-bold text-zinc-400 hover:border-zinc-600 transition">🛠️
+                Mentor</button>
+            <button onclick="setPersona('recruiter')" data-p="recruiter"
+                class="persona-btn p-2.5 rounded-xl border border-zinc-800 bg-zinc-900/80 text-xs font-bold text-zinc-400 hover:border-zinc-600 transition">💼
+                FAANG HR</button>
+            <button onclick="setPersona('meme')" data-p="meme"
+                class="persona-btn p-2.5 rounded-xl border border-zinc-800 bg-zinc-900/80 text-xs font-bold text-zinc-400 hover:border-zinc-600 transition">💀
+                Tech Twitter</button>
+            <button onclick="setPersona('security')" data-p="security"
+                class="persona-btn p-2.5 rounded-xl border border-zinc-800 bg-zinc-900/80 text-xs font-bold text-zinc-400 hover:border-zinc-600 transition">🛡️
+                Sec Auditor</button>
+        </div>
+
+        <!-- ================= TAB 1: SINGLE ROAST ================= -->
+        <section id="view-roast" class="mt-6">
+            <div class="glass border border-zinc-800 rounded-2xl p-4 sm:p-5">
+                <div class="flex flex-col sm:flex-row gap-3">
+                    <input id="repoUrl" type="text" placeholder="https://github.com/username/repo"
+                        onkeydown="if (event.key === 'Enter') { event.preventDefault(); roastRepo(); }"
+                        class="flex-1 bg-zinc-950 border border-zinc-700 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-orange-500" />
+                    <button onclick="roastRepo()" id="roastBtn"
+                        class="bg-gradient-to-r from-orange-500 to-red-500 hover:opacity-90 text-black font-black px-7 py-3 rounded-xl transition active:scale-95">
+                        Roast It 🔥
+                    </button>
+                </div>
+                <!-- Quick Presets -->
+                <div class="mt-3 flex flex-wrap items-center gap-2 text-xs text-zinc-500">
+                    <span>Try:</span>
+                    <button onclick="fillPreset('https://github.com/fastapi/fastapi')"
+                        class="px-2.5 py-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-zinc-300 border border-zinc-800">fastapi/fastapi</button>
+                    <button onclick="fillPreset('https://github.com/torvalds/linux')"
+                        class="px-2.5 py-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-zinc-300 border border-zinc-800">torvalds/linux</button>
+                    <button onclick="fillPreset('https://github.com/sarthakarote/kisan-saarthi')"
+                        class="px-2.5 py-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-zinc-300 border border-zinc-800">sarthakarote/kisan-saarthi</button>
+                </div>
+            </div>
+
+            <div id="error" class="hidden mt-4 p-4 bg-red-950/70 border border-red-700 text-red-200 rounded-xl text-sm">
+            </div>
+            <div id="loading" class="hidden mt-10 text-center space-y-2">
+                <div
+                    class="inline-block w-8 h-8 border-4 border-orange-500 border-t-transparent rounded-full animate-spin">
+                </div>
+                <p id="loadingText" class="text-zinc-400 text-sm font-medium animate-pulse">Scanning your spaghetti
+                    code...</p>
+            </div>
+
+            <!-- Result Dashboard -->
+            <div id="result" class="hidden mt-6 space-y-5">
+                <!-- Top Hero Card -->
+                <div id="heroCard" class="glass border border-zinc-800 rounded-2xl p-6">
+                    <div
+                        class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border-b border-zinc-800 pb-5">
+                        <div class="flex items-center gap-4">
+                            <img id="resAvatar" src=""
+                                class="w-14 h-14 rounded-xl border border-zinc-700 bg-zinc-900" />
+                            <div>
+                                <div class="flex items-center gap-2 flex-wrap">
+                                    <a id="resName" href="#" target="_blank"
+                                        class="text-xl font-black text-white hover:text-orange-400 transition"></a>
+                                    <span id="resBadge"
+                                        class="px-2.5 py-0.5 text-xs font-bold rounded-full bg-orange-500/20 text-orange-300 border border-orange-500/40"></span>
+                                </div>
+                                <div class="flex gap-4 mt-1 text-xs text-zinc-400">
+                                    <span>⭐ <b id="resStars" class="text-zinc-200"></b></span>
+                                    <span>🍴 <b id="resForks" class="text-zinc-200"></b></span>
+                                    <span>🐛 <b id="resIssues" class="text-zinc-200"></b> issues</span>
+                                    <span>📄 README: <b id="resReadmeGrade" class="text-orange-400"></b></span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-3">
+                            <div class="text-right">
+                                <div class="text-xs text-zinc-400 uppercase font-bold">Score</div>
+                                <div id="resScore" class="text-4xl font-black text-orange-400">0/10</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Language Bar -->
+                    <div id="langBar" class="mt-4 h-2.5 w-full rounded-full overflow-hidden flex bg-zinc-800"></div>
+                    <div id="langLabels" class="mt-2 flex flex-wrap gap-3 text-xs text-zinc-400"></div>
+
+                    <!-- Main Roast Quote -->
+                    <blockquote id="resRoast"
+                        class="mt-5 p-4 rounded-xl bg-zinc-950/80 border-l-4 border-orange-500 text-zinc-100 text-base sm:text-lg italic leading-relaxed">
+                    </blockquote>
+
+                    <!-- Action Buttons -->
+                    <div class="mt-4 flex flex-wrap gap-2">
+                        <button type="button" onclick="copyMarkdown()" id="copyMarkdownBtn"
+                            class="px-3.5 py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs font-bold transition">📋
+                            Copy Markdown</button>
+                        <button type="button" onclick="shareOnX()"
+                            class="px-3.5 py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs font-bold transition">𝕏
+                            Share Roast</button>
+                    </div>
+                </div>
+
+                <!-- Sub-Tabs inside Result -->
+                <div class="flex flex-wrap gap-2">
+                    <button onclick="switchSubTab('overview')" id="sub-overview"
+                        class="sub-btn px-4 py-2 rounded-xl text-xs font-bold bg-zinc-100 text-black">📊 Metrics &
+                        Commits</button>
+                    <button onclick="switchSubTab('checklist')" id="sub-checklist"
+                        class="sub-btn px-4 py-2 rounded-xl text-xs font-bold bg-zinc-900 border border-zinc-800 text-zinc-300">✅
+                        Fix Checklist</button>
+                    <button onclick="switchSubTab('readme')" id="sub-readme"
+                        class="sub-btn px-4 py-2 rounded-xl text-xs font-bold bg-zinc-900 border border-zinc-800 text-zinc-300">✨
+                        Auto-README</button>
+                    <button onclick="switchSubTab('chat')" id="sub-chat"
+                        class="sub-btn px-4 py-2 rounded-xl text-xs font-bold bg-zinc-900 border border-zinc-800 text-zinc-300">💬
+                        Defend Your Code</button>
+                </div>
+
+                <!-- Sub-Tab: Overview -->
+                <div id="panel-overview" class="sub-panel grid md:grid-cols-2 gap-5">
+                    <div class="glass border border-zinc-800 rounded-2xl p-5 flex flex-col items-center justify-center">
+                        <h3 class="text-sm font-bold text-zinc-300 mb-3 self-start">📈 Category Breakdown</h3>
+                        <div class="w-full max-w-[300px]"><canvas id="radarChart"></canvas></div>
+                    </div>
+                    <div class="space-y-4">
+                        <div class="glass border border-zinc-800 rounded-2xl p-5">
+                            <h3 class="text-sm font-bold text-amber-400 mb-2">💀 Commit Message Hall of Shame</h3>
+                            <p id="resCommitRoast" class="text-sm text-zinc-200 mb-3 italic"></p>
+                            <div id="resCommits" class="space-y-1.5 max-h-36 overflow-y-auto pr-1"></div>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div class="glass border border-zinc-800 rounded-2xl p-4">
+                                <h3 class="text-xs font-bold text-green-400 uppercase mb-2">✅ Strengths</h3>
+                                <ul id="resStrengths" class="list-disc list-inside text-xs text-zinc-300 space-y-1.5">
+                                </ul>
+                            </div>
+                            <div class="glass border border-zinc-800 rounded-2xl p-4">
+                                <h3 class="text-xs font-bold text-red-400 uppercase mb-2">🚩 Red Flags</h3>
+                                <ul id="resFlags" class="list-disc list-inside text-xs text-zinc-300 space-y-1.5"></ul>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Sub-Tab: Interactive Checklist -->
+                <div id="panel-checklist" class="sub-panel hidden glass border border-zinc-800 rounded-2xl p-6">
+                    <div class="flex justify-between items-center mb-4">
+                        <h3 class="font-bold text-blue-400">💡 Interactive Refactoring Checklist</h3>
+                        <span id="checkProgress" class="text-xs font-bold text-zinc-400">0 / 0 completed</span>
+                    </div>
+                    <div id="resTips" class="space-y-2.5"></div>
+                </div>
+
+                <!-- Sub-Tab: Auto-README -->
+                <div id="panel-readme" class="sub-panel hidden glass border border-zinc-800 rounded-2xl p-6 space-y-4">
+                    <div class="flex justify-between items-center">
+                        <div>
+                            <h3 class="font-bold text-purple-400">✨ AI README.md Generator</h3>
+                            <p class="text-xs text-zinc-400">Generate a clean, recruiter-ready README for this repo in
+                                one click.</p>
+                        </div>
+                        <div class="flex gap-2">
+                            <button onclick="generateReadme()" id="genReadmeBtn"
+                                class="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-xs font-bold transition">Generate
+                                README</button>
+                            <button type="button" onclick="copyReadme()" id="copyReadmeBtn"
+                                class="hidden px-4 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-xs font-bold transition">📋
+                                Copy</button>
+                        </div>
+                    </div>
+                    <pre id="readmeOutput"
+                        class="hidden bg-zinc-950 border border-zinc-800 rounded-xl p-4 text-xs text-zinc-300 overflow-x-auto whitespace-pre-wrap max-h-96"></pre>
+                </div>
+
+                <!-- Sub-Tab: Defend Your Code Chat -->
+                <div id="panel-chat"
+                    class="sub-panel hidden glass border border-zinc-800 rounded-2xl p-5 flex flex-col h-[420px]">
+                    <div id="chatBox" class="flex-1 overflow-y-auto space-y-3 pr-2 text-sm">
+                        <div class="p-3 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-300 max-w-[85%]">
+                            <b>Roaster AI:</b> Got excuses for your code? Defend yourself or ask how to fix any red
+                            flag.
+                        </div>
+                    </div>
+                    <div class="mt-3 flex gap-2">
+                        <input id="chatInput" type="text" placeholder="e.g., 'Hey I wrote this at 3 AM in a hackathon!'"
+                            onkeydown="if(event.key==='Enter') sendChat()"
+                            class="flex-1 bg-zinc-950 border border-zinc-700 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-orange-500" />
+                        <button onclick="sendChat()" id="chatBtn"
+                            class="px-5 py-2.5 rounded-xl bg-orange-500 hover:bg-orange-400 text-black font-bold text-sm">Send</button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================= TAB 2: 1v1 BATTLE ================= -->
+        <section id="view-battle" class="hidden mt-6 space-y-5">
+            <div class="glass border border-zinc-800 rounded-2xl p-5 space-y-3">
+                <div class="grid sm:grid-cols-2 gap-3">
+                    <input id="battleUrl1" type="text" placeholder="Repo 1: https://github.com/owner/repo1"
+                        onkeydown="if (event.key === 'Enter') { event.preventDefault(); runBattle(); }"
+                        class="bg-zinc-950 border border-zinc-700 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-orange-500" />
+                    <input id="battleUrl2" type="text" placeholder="Repo 2: https://github.com/owner/repo2"
+                        onkeydown="if (event.key === 'Enter') { event.preventDefault(); runBattle(); }"
+                        class="bg-zinc-950 border border-zinc-700 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-orange-500" />
+                </div>
+                <button onclick="runBattle()" id="battleBtn"
+                    class="w-full bg-gradient-to-r from-red-500 to-purple-600 hover:opacity-90 text-white font-black py-3 rounded-xl transition">
+                    ⚔️ Start 1v1 Repo Battle
+                </button>
+            </div>
+            <div id="battleLoading" class="hidden text-center py-8 text-zinc-400 animate-pulse">Comparing repos in the
+                arena...</div>
+            <div id="battleResult" class="hidden glass border border-zinc-800 rounded-2xl p-6 space-y-5">
+                <div class="text-center">
+                    <span
+                        class="px-3 py-1 rounded-full bg-yellow-500/20 text-yellow-300 border border-yellow-500/40 text-xs font-bold">🏆
+                        WINNER</span>
+                    <h2 id="bWinner" class="text-3xl font-black text-white mt-2"></h2>
+                    <p id="bSummary" class="text-zinc-300 mt-2 max-w-2xl mx-auto text-sm"></p>
+                </div>
+                <div class="grid sm:grid-cols-2 gap-4">
+                    <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-4">
+                        <div class="flex justify-between font-bold"><span id="bName1"
+                                class="text-orange-400"></span><span id="bScore1"></span></div>
+                        <p id="bDiss1" class="text-xs text-zinc-300 mt-2 italic"></p>
+                    </div>
+                    <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-4">
+                        <div class="flex justify-between font-bold"><span id="bName2"
+                                class="text-purple-400"></span><span id="bScore2"></span></div>
+                        <p id="bDiss2" class="text-xs text-zinc-300 mt-2 italic"></p>
+                    </div>
+                </div>
+                <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-4">
+                    <h3 class="text-xs font-bold text-green-400 uppercase mb-2">Why the Winner Won</h3>
+                    <ul id="bReasons" class="list-disc list-inside text-xs text-zinc-300 space-y-1"></ul>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================= TAB 3: HISTORY ================= -->
+        <section id="view-history" class="hidden mt-6">
+            <div class="flex justify-between items-center mb-3">
+                <h2 class="font-bold text-zinc-300">Recent Roasts (Saved Locally)</h2>
+                <button onclick="clearHistory()" class="text-xs text-red-400 hover:underline">Clear All</button>
+            </div>
+            <div id="historyList" class="grid sm:grid-cols-2 gap-3"></div>
+        </section>
+    </div>
+
+    <div id="toastLive" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+    <div id="toastRegion" role="region" aria-label="Notifications" popover="manual"></div>
+
+    <script>
+        const API = window.location.protocol === "file:" ? "http://127.0.0.1:8000" : "";
+        let currentPersona = "brutal";
+        let currentData = null;
+        let chatHistory = [];
+        let radarChartInstance = null;
+        const LANG_COLORS = ["#f97316", "#3b82f6", "#eab308", "#a855f7", "#22c55e", "#ec4899"];
+        const LOADING_MSGS = [
+            "Judging your commit messages...",
+            "Checking if you accidentally pushed .env...",
+            "Counting unused variables...",
+            "Evaluating your README excuses...",
+            "Calculating your FAANG hireability..."
+        ];
+
+        let lastToastAnnouncement = "";
+        const copyButtonTimers = new WeakMap();
+
+        function showToast(message, type = "info", duration = 3500) {
+            const region = document.getElementById("toastRegion");
+            const live = document.getElementById("toastLive");
+            const styles = {
+                success: "border-emerald-500/40 bg-zinc-900/95 text-emerald-200",
+                error: "border-red-500/40 bg-zinc-900/95 text-red-200",
+                info: "border-orange-500/40 bg-zinc-900/95 text-zinc-100",
+            };
+            const icons = { success: "✅", error: "❌", info: "🔥" };
+
+            const toast = document.createElement("div");
+            toast.className = `toast-item w-full flex items-center justify-between gap-3 px-4 py-3 rounded-xl border backdrop-blur-md shadow-2xl text-xs sm:text-sm font-medium ${styles[type] || styles.info}`;
+            toast.setAttribute("data-state", "entering");
+
+            const content = document.createElement("div");
+            content.className = "flex items-center gap-2 min-w-0";
+            const iconSpan = document.createElement("span");
+            iconSpan.setAttribute("aria-hidden", "true");
+            iconSpan.textContent = icons[type] || icons.info;
+            const textSpan = document.createElement("span");
+            textSpan.className = "break-words";
+            textSpan.textContent = message;
+            content.append(iconSpan, textSpan);
+
+            const closeBtn = document.createElement("button");
+            closeBtn.type = "button";
+            closeBtn.setAttribute("aria-label", "Dismiss notification");
+            closeBtn.className = "shrink-0 text-zinc-400 hover:text-zinc-100 px-1 rounded transition";
+            closeBtn.textContent = "✕";
+
+            toast.append(content, closeBtn);
+            region.append(toast);
+
+            if (typeof region.showPopover === "function" && !region.matches(":popover-open")) {
+                try { region.showPopover(); } catch { /* ignore if unsupported */ }
+            }
+
+            requestAnimationFrame(() => toast.removeAttribute("data-state"));
+
+            if (live) {
+                let announcement = message;
+                if (announcement === lastToastAnnouncement) announcement += "\u00A0";
+                lastToastAnnouncement = announcement;
+                live.textContent = announcement;
+            }
+
+            let timerId = null;
+            const dismiss = () => {
+                clearTimeout(timerId);
+                if (!toast.isConnected || toast.getAttribute("data-state") === "leaving") return;
+                toast.setAttribute("data-state", "leaving");
+                setTimeout(() => {
+                    toast.remove();
+                    if (region.children.length === 0 && typeof region.hidePopover === "function" && region.matches(":popover-open")) {
+                        try { region.hidePopover(); } catch { /* ignore */ }
+                    }
+                }, 200);
+            };
+            const startTimer = () => {
+                clearTimeout(timerId);
+                timerId = setTimeout(dismiss, duration);
+            };
+
+            closeBtn.addEventListener("click", dismiss);
+            toast.addEventListener("mouseenter", () => clearTimeout(timerId));
+            toast.addEventListener("mouseleave", startTimer);
+            toast.addEventListener("focusin", () => clearTimeout(timerId));
+            toast.addEventListener("focusout", startTimer);
+            startTimer();
+        }
+
+        async function checkApiHealth() {
+            const badge = document.getElementById("apiStatusBadge");
+            const dot = document.getElementById("apiStatusDot");
+            const text = document.getElementById("apiStatusText");
+            const controller = new AbortController();
+            const timeoutId = setTimeout(() => controller.abort(), 4000);
+
+            try {
+                const res = await fetch(`${API}/health`, { cache: "no-store", signal: controller.signal });
+                const data = await res.json();
+                if (res.ok && data?.status === "ok") {
+                    badge.className = "inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs font-semibold transition hover:border-emerald-400/50";
+                    dot.className = "w-2 h-2 rounded-full bg-emerald-400";
+                    text.textContent = "API Online";
+                    return;
+                }
+                throw new Error("Unhealthy");
+            } catch {
+                badge.className = "inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-red-500/10 border border-red-500/30 text-red-300 text-xs font-semibold transition hover:border-red-400/50";
+                dot.className = "w-2 h-2 rounded-full bg-red-400";
+                text.textContent = "API Offline";
+            } finally {
+                clearTimeout(timeoutId);
+            }
+        }
+
+        async function copyWithButtonFeedback(text, button, successMessage) {
+            try {
+                await navigator.clipboard.writeText(text);
+            } catch {
+                const prevFocus = document.activeElement;
+                const field = Object.assign(document.createElement("textarea"), { value: text });
+                field.setAttribute("readonly", "");
+                field.style.cssText = "position:fixed;top:0;opacity:0";
+                document.body.append(field);
+                field.select();
+                let ok = false;
+                try {
+                    ok = document.execCommand("copy");
+                } finally {
+                    field.remove();
+                    prevFocus?.focus({ preventScroll: true });
+                }
+                if (!ok) {
+                    showToast("Failed to copy to clipboard.", "error");
+                    return;
+                }
+            }
+
+            if (button) {
+                if (!button.dataset.originalText) {
+                    button.dataset.originalText = button.textContent.trim();
+                }
+                clearTimeout(copyButtonTimers.get(button));
+                button.textContent = "Copied! ✅";
+                copyButtonTimers.set(button, setTimeout(() => {
+                    button.textContent = button.dataset.originalText;
+                }, 2000));
+            }
+            showToast(successMessage, "success");
+        }
+
+        function setPersona(p) {
+            currentPersona = p;
+            document.querySelectorAll(".persona-btn").forEach(b => {
+                const active = b.dataset.p === p;
+                b.className = active
+                    ? "persona-btn p-2.5 rounded-xl border border-orange-500 bg-orange-500/15 text-xs font-bold text-orange-300 transition"
+                    : "persona-btn p-2.5 rounded-xl border border-zinc-800 bg-zinc-900/80 text-xs font-bold text-zinc-400 hover:border-zinc-600 transition";
+            });
+        }
+
+        function switchMainTab(tab) {
+            ["roast", "battle", "history"].forEach(t => {
+                document.getElementById(`view-${t}`).classList.toggle("hidden", t !== tab);
+                const btn = document.getElementById(`nav-${t}`);
+                btn.className = t === tab
+                    ? "nav-btn px-5 py-2.5 rounded-xl font-bold text-sm bg-orange-500 text-black transition"
+                    : "nav-btn px-5 py-2.5 rounded-xl font-bold text-sm bg-zinc-900 border border-zinc-800 text-zinc-300 hover:border-zinc-600 transition";
+            });
+            document.getElementById("personaBar").classList.toggle("hidden", tab === "history");
+            if (tab === "history") renderHistory();
+        }
+
+        function switchSubTab(tab) {
+            ["overview", "checklist", "readme", "chat"].forEach(t => {
+                document.getElementById(`panel-${t}`).classList.toggle("hidden", t !== tab);
+                const btn = document.getElementById(`sub-${t}`);
+                btn.className = t === tab
+                    ? "sub-btn px-4 py-2 rounded-xl text-xs font-bold bg-zinc-100 text-black"
+                    : "sub-btn px-4 py-2 rounded-xl text-xs font-bold bg-zinc-900 border border-zinc-800 text-zinc-300";
+            });
+        }
+
+        function fillPreset(url) {
+            document.getElementById("repoUrl").value = url;
+            roastRepo();
+        }
+
+        async function roastRepo() {
+            const url = document.getElementById("repoUrl").value.trim();
+            if (!url) return;
+            const err = document.getElementById("error");
+            const loading = document.getElementById("loading");
+            const result = document.getElementById("result");
+            const btn = document.getElementById("roastBtn");
+
+            err.classList.add("hidden");
+            result.classList.add("hidden");
+            loading.classList.remove("hidden");
+            btn.disabled = true;
+
+            let msgIdx = 0;
+            const interval = setInterval(() => {
+                document.getElementById("loadingText").textContent = LOADING_MSGS[msgIdx++ % LOADING_MSGS.length];
+            }, 1500);
+
+            try {
+                const res = await fetch(`${API}/api/roast`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ repo_url: url, persona: currentPersona })
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.detail || "Failed to roast repo");
+
+                renderRoast(data);
+                saveToHistory(data);
+            } catch (e) {
+                err.textContent = `❌ ${e.message}`;
+                err.classList.remove("hidden");
+            } finally {
+                clearInterval(interval);
+                loading.classList.add("hidden");
+                btn.disabled = false;
+            }
+        }
+
+        function renderRoast(data) {
+            currentData = data;
+            chatHistory = [];
+            document.getElementById("readmeOutput").classList.add("hidden");
+            document.getElementById("copyReadmeBtn").classList.add("hidden");
+            document.getElementById("chatBox").innerHTML = `<div class="p-3 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-300 max-w-[85%]"><b>Roaster AI:</b> Got excuses for <b>${data.repo_name}</b>? Defend yourself or ask how to fix any red flag.</div>`;
+
+            document.getElementById("resAvatar").src = data.avatar_url;
+            document.getElementById("resName").textContent = data.repo_name;
+            document.getElementById("resName").href = data.repo_url;
+            document.getElementById("resBadge").textContent = data.verdict_badge;
+            document.getElementById("resStars").textContent = data.stars;
+            document.getElementById("resForks").textContent = data.forks;
+            document.getElementById("resIssues").textContent = data.open_issues;
+            document.getElementById("resReadmeGrade").textContent = data.readme_grade;
+            document.getElementById("resScore").textContent = `${data.overall_score}/10`;
+            document.getElementById("resRoast").textContent = `"${data.roast}"`;
+            document.getElementById("resCommitRoast").textContent = data.commit_roast;
+
+            // Language Bar
+            const langBar = document.getElementById("langBar");
+            const langLabels = document.getElementById("langLabels");
+            langBar.innerHTML = "";
+            langLabels.innerHTML = "";
+            Object.entries(data.languages || {}).forEach(([lang, pct], i) => {
+                const color = LANG_COLORS[i % LANG_COLORS.length];
+                langBar.innerHTML += `<div style="width:${pct}%; background:${color}" title="${lang} ${pct}%"></div>`;
+                langLabels.innerHTML += `<span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full" style="background:${color}"></span>${lang} ${pct}%</span>`;
+            });
+
+            // Commits
+            document.getElementById("resCommits").innerHTML = (data.recent_commits || []).map(c =>
+                `<div class="text-xs font-mono bg-zinc-950 border border-zinc-800 px-2.5 py-1.5 rounded-lg text-zinc-400 truncate">• ${c}</div>`
+            ).join("") || `<div class="text-xs text-zinc-500">No commits found.</div>`;
+
+            // Strengths & Flags
+            document.getElementById("resStrengths").innerHTML = data.strengths.map(s => `<li>${s}</li>`).join("");
+            document.getElementById("resFlags").innerHTML = data.red_flags.map(f => `<li>${f}</li>`).join("");
+
+            // Interactive Checklist
+            document.getElementById("resTips").innerHTML = data.refactoring_tips.map((t, i) => `
+        <label class="flex items-start gap-3 p-3 rounded-xl bg-zinc-950 border border-zinc-800 cursor-pointer hover:border-zinc-600 transition">
+          <input type="checkbox" onchange="updateCheckProgress()" class="tip-check mt-1 accent-orange-500 w-4 h-4" />
+          <span class="text-sm text-zinc-200">${t}</span>
+        </label>
+      `).join("");
+            updateCheckProgress();
+
+            // Radar Chart
+            const cs = data.category_scores;
+            if (radarChartInstance) radarChartInstance.destroy();
+            radarChartInstance = new Chart(document.getElementById("radarChart"), {
+                type: "radar",
+                data: {
+                    labels: ["Code Quality", "Docs", "Commits", "Hireability", "Architecture"],
+                    datasets: [{
+                        label: "Score",
+                        data: [cs.code_quality, cs.documentation, cs.commit_hygiene, cs.hireability, cs.architecture],
+                        backgroundColor: "rgba(249, 115, 22, 0.25)",
+                        borderColor: "#f97316",
+                        pointBackgroundColor: "#f97316",
+                        borderWidth: 2
+                    }]
+                },
+                options: {
+                    scales: {
+                        r: {
+                            min: 0, max: 10,
+                            ticks: { display: false },
+                            grid: { color: "#27272a" },
+                            angleLines: { color: "#27272a" },
+                            pointLabels: { color: "#a1a1aa", font: { size: 11 } }
+                        }
+                    },
+                    plugins: { legend: { display: false } }
+                }
+            });
+
+            document.getElementById("result").classList.remove("hidden");
+            switchSubTab("overview");
+
+            // Fun FX
+            if (data.overall_score >= 8) {
+                confetti({ particleCount: 90, spread: 70, origin: { y: 0.6 } });
+            } else if (data.overall_score <= 4) {
+                const hero = document.getElementById("heroCard");
+                hero.classList.remove("shake");
+                void hero.offsetWidth;
+                hero.classList.add("shake");
+            }
+        }
+
+        function updateCheckProgress() {
+            const checks = document.querySelectorAll(".tip-check");
+            const done = Array.from(checks).filter(c => c.checked).length;
+            document.getElementById("checkProgress").textContent = `${done} / ${checks.length} completed`;
+        }
+
+        async function generateReadme() {
+            if (!currentData) return;
+            const btn = document.getElementById("genReadmeBtn");
+            const out = document.getElementById("readmeOutput");
+            btn.textContent = "Generating...";
+            btn.disabled = true;
+            try {
+                const res = await fetch(`${API}/api/fix-readme`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ repo_context: currentData.raw_context })
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.detail || "Failed to generate README");
+                out.textContent = data.readme;
+                out.classList.remove("hidden");
+                document.getElementById("copyReadmeBtn").classList.remove("hidden");
+            } catch (e) {
+                showToast(e.message, "error");
+            } finally {
+                btn.textContent = "Generate README";
+                btn.disabled = false;
+            }
+        }
+
+        function copyReadme() {
+            const text = document.getElementById("readmeOutput").textContent;
+            if (!text) return;
+            copyWithButtonFeedback(text, document.getElementById("copyReadmeBtn"), "README.md copied to clipboard!");
+        }
+
+        async function sendChat() {
+            const input = document.getElementById("chatInput");
+            const msg = input.value.trim();
+            if (!msg || !currentData) return;
+            const box = document.getElementById("chatBox");
+
+            box.innerHTML += `<div class="p-3 rounded-xl bg-orange-500/20 border border-orange-500/30 text-orange-100 ml-auto max-w-[85%]"><b>You:</b> ${msg}</div>`;
+            input.value = "";
+            box.scrollTop = box.scrollHeight;
+
+            try {
+                const res = await fetch(`${API}/api/chat`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ repo_context: currentData.raw_context, persona: currentPersona, history: chatHistory, message: msg })
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.detail || "Chat failed");
+                chatHistory.push({ role: "user", text: msg }, { role: "assistant", text: data.reply });
+                box.innerHTML += `<div class="p-3 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-200 max-w-[85%]"><b>Roaster AI:</b> ${data.reply}</div>`;
+                box.scrollTop = box.scrollHeight;
+            } catch (e) {
+                showToast(e.message, "error");
+            }
+        }
+
+        async function runBattle() {
+            const u1 = document.getElementById("battleUrl1").value.trim();
+            const u2 = document.getElementById("battleUrl2").value.trim();
+            if (!u1 || !u2) return showToast("Enter both GitHub URLs!", "error");
+
+            document.getElementById("battleLoading").classList.remove("hidden");
+            document.getElementById("battleResult").classList.add("hidden");
+            try {
+                const res = await fetch(`${API}/api/battle`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ repo_url_1: u1, repo_url_2: u2, persona: currentPersona })
+                });
+                const d = await res.json();
+                if (!res.ok) throw new Error(d.detail || "Battle failed");
+
+                document.getElementById("bWinner").textContent = d.winner;
+                document.getElementById("bSummary").textContent = d.summary;
+                document.getElementById("bName1").textContent = d.repo1_name;
+                document.getElementById("bScore1").textContent = `${d.repo1_score}/10`;
+                document.getElementById("bDiss1").textContent = d.repo1_diss;
+                document.getElementById("bName2").textContent = d.repo2_name;
+                document.getElementById("bScore2").textContent = `${d.repo2_score}/10`;
+                document.getElementById("bDiss2").textContent = d.repo2_diss;
+                document.getElementById("bReasons").innerHTML = d.why_winner_won.map(r => `<li>${r}</li>`).join("");
+                document.getElementById("battleResult").classList.remove("hidden");
+                confetti({ particleCount: 70, spread: 60, origin: { y: 0.6 } });
+            } catch (e) {
+                showToast(e.message, "error");
+            } finally {
+                document.getElementById("battleLoading").classList.add("hidden");
+            }
+        }
+
+        function copyMarkdown() {
+            if (!currentData) return;
+            const md = `## 🔥 Roast of ${currentData.repo_name} (${currentData.overall_score}/10 - ${currentData.verdict_badge})\n> ${currentData.roast}\n\n**Red Flags:**\n${currentData.red_flags.map(f => `- ${f}`).join("\n")}`;
+            copyWithButtonFeedback(md, document.getElementById("copyMarkdownBtn"), "Roast copied as Markdown!");
+        }
+
+        function shareOnX() {
+            if (!currentData) return;
+            const text = encodeURIComponent(`My GitHub repo ${currentData.repo_name} got roasted (${currentData.overall_score}/10 - "${currentData.verdict_badge}") 🔥\n\n"${currentData.roast}"`);
+            window.open(`https://twitter.com/intent/tweet?text=${text}`, "_blank");
+        }
+
+        function saveToHistory(data) {
+            const hist = JSON.parse(localStorage.getItem("roast_history") || "[]").filter(h => h.repo_name !== data.repo_name);
+            hist.unshift(data);
+            localStorage.setItem("roast_history", JSON.stringify(hist.slice(0, 12)));
+            updateHistCount();
+        }
+
+        function updateHistCount() {
+            const hist = JSON.parse(localStorage.getItem("roast_history") || "[]");
+            document.getElementById("histCount").textContent = hist.length;
+        }
+
+        function renderHistory() {
+            const hist = JSON.parse(localStorage.getItem("roast_history") || "[]");
+            const el = document.getElementById("historyList");
+            if (!hist.length) {
+                el.innerHTML = `<p class="text-sm text-zinc-500">No roasts yet. Roast a repo first!</p>`;
+                return;
+            }
+            el.innerHTML = hist.map((h, i) => `
+        <div onclick="loadFromHistory(${i})" class="glass border border-zinc-800 hover:border-orange-500/50 rounded-xl p-4 cursor-pointer transition">
+          <div class="flex justify-between items-center">
+            <span class="font-bold text-sm text-white">${h.repo_name}</span>
+            <span class="font-black text-orange-400">${h.overall_score}/10</span>
+          </div>
+          <p class="text-xs text-zinc-400 mt-1 line-clamp-2">"${h.roast}"</p>
+        </div>
+      `).join("");
+        }
+
+        function loadFromHistory(i) {
+            const hist = JSON.parse(localStorage.getItem("roast_history") || "[]");
+            switchMainTab("roast");
+            renderRoast(hist[i]);
+        }
+
+        function clearHistory() {
+            localStorage.removeItem("roast_history");
+            updateHistCount();
+            renderHistory();
+        }
+
+        updateHistCount();
+        checkApiHealth();
+    </script>
+</body>
+
+</html>
